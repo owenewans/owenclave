@@ -109,7 +109,6 @@ import io.nekohasekai.sagernet.fmt.wireguard.WireGuardBean
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ktx.getArray
 import io.nekohasekai.sagernet.ktx.getBoolean
-import io.nekohasekai.sagernet.ktx.getBooleanProperty
 import io.nekohasekai.sagernet.ktx.getObject
 import io.nekohasekai.sagernet.ktx.getString
 import io.nekohasekai.sagernet.ktx.getStringArray
@@ -296,7 +295,8 @@ fun buildV2RayConfig(
     val destinationOverride = DataStore.destinationOverride
     val trafficStatistics = !forTest && DataStore.profileTrafficStatistics
     var hasTagDirect = false
-    var directNeedsInterruption = false
+    val singUotEnabled = DataStore.singuot
+    val singMuxEnabled = DataStore.singmux
 
     val shouldDumpUID = extraRules.any { it.packages.isNotEmpty() || it.customPackageNames.isNotEmpty() }
     val alerts = mutableListOf<Pair<Int, String>>()
@@ -368,7 +368,7 @@ fun buildV2RayConfig(
                 inbounds.add(InboundObject().apply {
                     tag = "ipc-in"
                     protocol = "ipc"
-                    val path = app.cacheDir.toString() + "/ipc.sock"
+                    val path = SagerNet.deviceStorage.noBackupFilesDir.toString() + "/ipc.sock"
                     val udsFile = File(path)
                     if (udsFile.exists()) udsFile.delete()
                     listen = path
@@ -653,11 +653,8 @@ fun buildV2RayConfig(
                                         pass = password
                                     })
                                 })
-                                if (proxyEntity.naiveBean != null && proxyEntity.naiveBean!!.singUoT && DataStore.experimentalFlagsProperties.getBooleanProperty( "singuot")) {
+                                if (proxyEntity.naiveBean != null && proxyEntity.naiveBean!!.singUoT && singUotEnabled) {
                                     uot = true
-                                }
-                                if (proxyEntity.naiveBean != null) {
-                                    directNeedsInterruption = true
                                 }
                             })
                         }
@@ -757,8 +754,8 @@ fun buildV2RayConfig(
                                                         plugin = pluginConfiguration.selected
                                                         pluginOpts = pluginConfiguration.getOptions().toString()
                                                         if (!forExport
-                                                            && !(plugin == "v2ray-plugin" && DataStore.experimentalFlagsProperties.getBooleanProperty("useInternalV2RayPlugin"))
-                                                            && !(plugin == "obfs-local" && DataStore.experimentalFlagsProperties.getBooleanProperty("useInternalObfsLocal"))
+                                                            && !(plugin == "v2ray-plugin" && DataStore.useInternalV2RayPlugin)
+                                                            && !(plugin == "obfs-local" && DataStore.useInternalObfsLocal)
                                                         ) {
                                                             try {
                                                                 PluginManager.init(pluginConfiguration)?.let { (path, opts, isV2) ->
@@ -769,7 +766,7 @@ fun buildV2RayConfig(
                                                                         DataStore.serviceMode == Key.MODE_VPN && DataStore.tunImplementation == TunImplementation.SYSTEM
                                                                     }
                                                                     if (shouldProtect) {
-                                                                        pluginWorkingDir = app.cacheDir.toString()
+                                                                        pluginWorkingDir = SagerNet.deviceStorage.noBackupFilesDir.toString()
                                                                         if (isV2) {
                                                                             opts["__android_vpn"] = ""
                                                                         } else {
@@ -789,7 +786,7 @@ fun buildV2RayConfig(
                                                         }
                                                     }
                                                 }
-                                                if (bean.singUoT && DataStore.experimentalFlagsProperties.getBooleanProperty( "singuot")) {
+                                                if (bean.singUoT && singUotEnabled) {
                                                     uot = bean.singUoT
                                                 }
                                             })
@@ -802,20 +799,20 @@ fun buildV2RayConfig(
                                             servers = listOf(SocksOutboundConfigurationObject.ServerObject().apply {
                                                 address = bean.serverAddress
                                                 port = bean.serverPort
-                                                if (bean.username.isNotEmpty() || bean.password.isNotEmpty() && bean.protocol == SOCKSBean.PROTOCOL_SOCKS5) {
+                                                if ((bean.username.isNotEmpty() || bean.password.isNotEmpty()) && bean.protocol == SOCKSBean.PROTOCOL_SOCKS5) {
                                                     users = listOf(SocksOutboundConfigurationObject.ServerObject.UserObject().apply {
                                                         user = bean.username
                                                         pass = bean.password
                                                     })
                                                 }
-                                                if (bean.protocol == SOCKSBean.PROTOCOL_SOCKS4 || bean.protocol == SOCKSBean.PROTOCOL_SOCKS4A && bean.username.isNotEmpty()) {
+                                                if ((bean.protocol == SOCKSBean.PROTOCOL_SOCKS4 || bean.protocol == SOCKSBean.PROTOCOL_SOCKS4A) && bean.username.isNotEmpty()) {
                                                     users = listOf(SocksOutboundConfigurationObject.ServerObject.UserObject().apply {
                                                         user = bean.username
                                                     })
                                                 }
                                             })
                                             version = bean.protocolVersionName()
-                                            if (bean.singUoT && DataStore.experimentalFlagsProperties.getBooleanProperty("singuot")) {
+                                            if (bean.singUoT && singUotEnabled) {
                                                 uot = bean.singUoT
                                             }
                                         }
@@ -889,10 +886,15 @@ fun buildV2RayConfig(
                                                 if (bean.allowInsecure) {
                                                     allowInsecure = true
                                                 }
-                                                val overrideFingerprint = DataStore.experimentalFlagsProperties.getProperty("overrideUTLSFingerprintForTLS")
-                                                if (!overrideFingerprint.isNullOrEmpty()) {
-                                                    fingerprint = overrideFingerprint
-                                                } else if (bean.utlsFingerprint.isNotEmpty()) {
+                                                val canSetFingerprint = when (bean.type) {
+                                                    "kcp", "quic", "hysteria2" -> false
+                                                    "splithttp" -> !bean.shUseBrowserForwarder &&
+                                                            (bean.alpn.listByLineOrComma().size != 1 ||
+                                                            bean.alpn.listByLineOrComma()[0] != "h3")
+                                                    "ws" -> !bean.wsUseBrowserForwarder
+                                                    else -> true
+                                                }
+                                                if (canSetFingerprint && bean.utlsFingerprint.isNotEmpty()) {
                                                     fingerprint = bean.utlsFingerprint
                                                 }
                                                 if (bean.echEnabled) {
@@ -924,11 +926,14 @@ fun buildV2RayConfig(
                                                 if (bean.realityMldsa65Verify.isNotEmpty()) {
                                                     mldsa65Verify = bean.realityMldsa65Verify
                                                 }
-                                                val overrideFingerprint = DataStore.experimentalFlagsProperties.getProperty("overrideUTLSFingerprintForREALITY")
-                                                if (!overrideFingerprint.isNullOrEmpty()) {
-                                                    fingerprint = overrideFingerprint
-                                                } else if (bean.realityFingerprint.isNotEmpty()) {
-                                                    fingerprint = bean.realityFingerprint
+                                                val canSetFingerprint = when (bean.type) {
+                                                    "kcp", "quic", "hysteria2" -> false
+                                                    "ws" -> !bean.wsUseBrowserForwarder
+                                                    "splithttp" -> !bean.wsUseBrowserForwarder
+                                                    else -> true
+                                                }
+                                                if (canSetFingerprint && bean.utlsFingerprint.isNotEmpty()) {
+                                                    fingerprint = bean.utlsFingerprint
                                                 }
                                                 if (DataStore.realityDisableX25519Mlkem768 || bean.realityDisableX25519Mlkem768 && !forExport) {
                                                     disableX25519MLKEM768 = true
@@ -1068,6 +1073,10 @@ fun buildV2RayConfig(
                                                 }
                                                 if (bean.splithttpMode != "auto") {
                                                     mode = bean.splithttpMode
+                                                }
+                                                if (bean.splithttpChromeParrot && bean.security == "tls" && bean.alpn.listByLineOrComma().size == 1 &&
+                                                    bean.alpn.listByLineOrComma()[0] == "h3") {
+                                                    chromeParrot = true
                                                 }
                                                 if (bean.splithttpExtra.isNotEmpty()) {
                                                     try {
@@ -1226,6 +1235,7 @@ fun buildV2RayConfig(
                                         && !(bean is ShadowsocksBean && bean.plugin.isNotEmpty() && PluginConfiguration(bean.plugin).selected.isNotEmpty())
                                         && !(network == "ws" && bean.wsUseBrowserForwarder)
                                         && !(network == "splithttp" && bean.shUseBrowserForwarder)
+                                        && !(network == "splithttp" && security == "tls" && bean.alpn.listByLineOrComma().size == 1 && bean.alpn.listByLineOrComma()[0] == "h3")
                                     ) {
                                         sockopt = StreamSettingsObject.SockoptObject().apply {
                                             tlsFragmentation = StreamSettingsObject.SockoptObject.TLSFragmentationObject().apply {
@@ -1449,7 +1459,7 @@ fun buildV2RayConfig(
                                         congestionControl = bean.congestionControl
                                         udpRelayMode = bean.udpRelayMode
                                         if (bean.zeroRTTHandshake) zeroRTTHandshake = bean.zeroRTTHandshake
-                                        if (bean.singUDPOverStream && DataStore.experimentalFlagsProperties.getBooleanProperty("singuot")) {
+                                        if (bean.singUDPOverStream && singUotEnabled) {
                                             udpOverStream = bean.singUDPOverStream
                                         }
                                     }
@@ -1643,10 +1653,7 @@ fun buildV2RayConfig(
                                                 if (bean.allowInsecure) {
                                                     allowInsecure = true
                                                 }
-                                                val overrideFingerprint = DataStore.experimentalFlagsProperties.getProperty("overrideUTLSFingerprintForTLS")
-                                                if (!overrideFingerprint.isNullOrEmpty()) {
-                                                    fingerprint = overrideFingerprint
-                                                } else if (bean.utlsFingerprint.isNotEmpty()) {
+                                                if (bean.utlsFingerprint.isNotEmpty()) {
                                                     fingerprint = bean.utlsFingerprint
                                                 }
                                                 if (bean.echEnabled) {
@@ -1675,11 +1682,8 @@ fun buildV2RayConfig(
                                                 if (bean.realityShortId.isNotEmpty()) {
                                                     shortId = bean.realityShortId
                                                 }
-                                                val overrideFingerprint = DataStore.experimentalFlagsProperties.getProperty("overrideUTLSFingerprintForREALITY")
-                                                if (!overrideFingerprint.isNullOrEmpty()) {
-                                                    fingerprint = overrideFingerprint
-                                                } else if (bean.realityFingerprint.isNotEmpty()) {
-                                                    fingerprint = bean.realityFingerprint
+                                                if (bean.utlsFingerprint.isNotEmpty()) {
+                                                    fingerprint = bean.utlsFingerprint
                                                 }
                                                 if (DataStore.realityDisableX25519Mlkem768 || bean.realityDisableX25519Mlkem768 && !forExport) {
                                                     disableX25519MLKEM768 = true
@@ -1800,7 +1804,7 @@ fun buildV2RayConfig(
                                     if (version == SnellBean.VERSION_6) {
                                         mode = bean.mode
                                     }
-                                    if (DataStore.experimentalFlagsProperties.getBooleanProperty("singSnellUserKey") && bean.userKey.isNotEmpty()) {
+                                    if (DataStore.singSnellUserKey && bean.userKey.isNotEmpty()) {
                                         userKey = bean.userKey
                                     }
                                 })
@@ -1890,13 +1894,8 @@ fun buildV2RayConfig(
                                         if (bean.allowInsecure) {
                                             allowInsecure = true
                                         }
-                                        if (bean.protocol == "https") {
-                                            val overrideFingerprint = DataStore.experimentalFlagsProperties.getProperty("overrideUTLSFingerprintForTLS")
-                                            if (!overrideFingerprint.isNullOrEmpty()) {
-                                                fingerprint = overrideFingerprint
-                                            } else if (bean.utlsFingerprint.isNotEmpty()) {
-                                                fingerprint = bean.utlsFingerprint
-                                            }
+                                        if (bean.protocol == "https" && bean.utlsFingerprint.isNotEmpty()) {
+                                            fingerprint = bean.utlsFingerprint
                                         }
                                         if (bean.echEnabled) {
                                             ech = TLSObject.ECHObject().apply {
@@ -2000,13 +1999,8 @@ fun buildV2RayConfig(
                                             if (bean.allowInsecure) {
                                                 allowInsecure = true
                                             }
-                                            if (!bean.http3) {
-                                                val overrideFingerprint = DataStore.experimentalFlagsProperties.getProperty("overrideUTLSFingerprintForTLS")
-                                                if (!overrideFingerprint.isNullOrEmpty()) {
-                                                    fingerprint = overrideFingerprint
-                                                } else if (bean.utlsFingerprint.isNotEmpty()) {
-                                                    fingerprint = bean.utlsFingerprint
-                                                }
+                                            if (!bean.http3 && bean.utlsFingerprint.isNotEmpty()) {
+                                                fingerprint = bean.utlsFingerprint
                                             }
                                             if (bean.echEnabled) {
                                                 ech = TLSObject.ECHObject().apply {
@@ -2058,7 +2052,7 @@ fun buildV2RayConfig(
                                 }
                             }
                             if ((bean is ShadowsocksBean || bean is TrojanBean || bean is VMessBean || bean is VLESSBean)
-                                && bean.singMux && DataStore.experimentalFlagsProperties.getBooleanProperty("singmux")) {
+                                && bean.singMux && singMuxEnabled) {
                                 smux = OutboundObject.SmuxObject().apply {
                                     enabled = bean.singMux
                                     protocol = bean.singMuxProtocol
@@ -2116,7 +2110,6 @@ fun buildV2RayConfig(
                     val mappingPort = mkPort()
                     bean.finalAddress = LOCALHOST
                     bean.finalPort = mappingPort
-                    bean.isChain = true
 
                     inbounds.add(InboundObject().apply {
                         listen = LOCALHOST
@@ -2128,11 +2121,13 @@ fun buildV2RayConfig(
                                 address = bean.serverAddress
                                 network = bean.network()
                                 port = bean.serverPort
+                                if (!forExport && DataStore.interruptReusedConnections && proxyEntity.naiveBean != null) {
+                                    interruptConnections = true
+                                }
                             })
-
                         pastInboundTag = tag
                     })
-                } else if (bean.canMapping() && proxyEntity.needExternal()) {
+                } else if (proxyEntity.needExternal()) {
                     val mappingPort = mkPort()
                     bean.finalAddress = LOCALHOST
                     bean.finalPort = mappingPort
@@ -2147,6 +2142,9 @@ fun buildV2RayConfig(
                                 address = bean.serverAddress
                                 network = bean.network()
                                 port = bean.serverPort
+                                if (!forExport && DataStore.interruptReusedConnections && proxyEntity.naiveBean != null) {
+                                    interruptConnections = true
+                                }
                             })
                         routing.rules.add(RoutingObject.RuleObject().apply {
                             type = "field"
@@ -2505,13 +2503,6 @@ fun buildV2RayConfig(
             outbounds.add(OutboundObject().apply {
                 tag = TAG_DIRECT
                 protocol = "freedom"
-                if (!forExport && DataStore.interruptReusedConnections && directNeedsInterruption) {
-                    settings = LazyOutboundConfigurationObject(this,
-                        FreedomOutboundConfigurationObject().apply {
-                            interruptConnections = true
-                        }
-                    )
-                }
             })
         }
 
@@ -2555,7 +2546,7 @@ fun buildV2RayConfig(
         if (!forTest && !forExport) {
             inbounds.add(InboundObject().apply {
                 tag = TAG_DNS_IN
-                val path = app.cacheDir.toString() + "/ipc_dns.sock"
+                val path = SagerNet.deviceStorage.noBackupFilesDir.toString() + "/ipc_dns.sock"
                 val udsFile = File(path)
                 if (udsFile.exists()) udsFile.delete()
                 listen = path
@@ -2592,7 +2583,7 @@ fun buildV2RayConfig(
             settings = LazyOutboundConfigurationObject(this,
                 DNSOutboundConfigurationObject().apply {
                     userLevel = 1
-                    if (DataStore.experimentalFlagsProperties.getBooleanProperty("lookupAsExchange")) {
+                    if (DataStore.lookupAsExchange) {
                         lookupAsExchange = true
                     }
                 })
@@ -2688,8 +2679,8 @@ fun buildV2RayConfig(
         }
 
         if (DataStore.enableDnsRouting) {
-            val directDNSDomainList = DataStore.experimentalFlagsProperties.getProperty("directDNSDomainList")
-            if (directDNSDomainList != null) {
+            val directDNSDomainList = DataStore.directDNSDomainList
+            if (directDNSDomainList.isNotEmpty()) {
                 if (!forTest && DataStore.routeMode == RouteMode.RULE) {
                     bypassDomain.addAll(directDNSDomainList.split(","))
                 }
@@ -2700,8 +2691,8 @@ fun buildV2RayConfig(
                     }
                 }
             }
-            val remoteDNSDomainList = DataStore.experimentalFlagsProperties.getProperty("remoteDNSDomainList")
-            if (remoteDNSDomainList != null) {
+            val remoteDNSDomainList = DataStore.remoteDNSDomainList
+            if (remoteDNSDomainList.isNotEmpty()) {
                 if (!forTest && DataStore.routeMode == RouteMode.RULE) {
                     proxyDomain.addAll(remoteDNSDomainList.split(","))
                 }
@@ -3079,7 +3070,7 @@ fun buildCustomConfig(proxy: ProxyEntity, forTest: Boolean = false, forExport: B
         inbounds.add(InboundObject().apply {
             tag = "ipc-in"
             protocol = "ipc"
-            val path = app.cacheDir.toString() + "/ipc.sock"
+            val path = SagerNet.deviceStorage.noBackupFilesDir.toString() + "/ipc.sock"
             val udsFile = File(path)
             if (udsFile.exists()) udsFile.delete()
             listen = path
@@ -3101,7 +3092,7 @@ fun buildCustomConfig(proxy: ProxyEntity, forTest: Boolean = false, forExport: B
         })
         inbounds.add(InboundObject().apply {
             tag = TAG_DNS_IN
-            val path = app.cacheDir.toString() + "/ipc_dns.sock"
+            val path = SagerNet.deviceStorage.noBackupFilesDir.toString() + "/ipc_dns.sock"
             val udsFile = File(path)
             if (udsFile.exists()) udsFile.delete()
             listen = path

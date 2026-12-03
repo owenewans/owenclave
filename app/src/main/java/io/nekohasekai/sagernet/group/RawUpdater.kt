@@ -20,7 +20,12 @@
 
 package io.nekohasekai.sagernet.group
 
+import android.annotation.SuppressLint
+import android.os.Build
+import android.provider.Settings
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.net.toUri
+import androidx.core.os.ConfigurationCompat
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.DataStore
@@ -30,6 +35,8 @@ import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.database.SubscriptionBean
 import io.nekohasekai.sagernet.fmt.AbstractBean
+import io.nekohasekai.sagernet.fmt.LOCALHOST
+import io.nekohasekai.sagernet.fmt.v2ray.VLESSBean
 import io.nekohasekai.sagernet.fmt.shadowsocks.parseShadowsocksConfig
 import io.nekohasekai.sagernet.fmt.wireguard.parseWireGuardConfig
 import io.nekohasekai.sagernet.ktx.*
@@ -45,6 +52,10 @@ import org.yaml.snakeyaml.nodes.SequenceNode
 import org.yaml.snakeyaml.nodes.Tag
 import org.yaml.snakeyaml.representer.Representer
 import org.yaml.snakeyaml.resolver.Resolver
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.time.LocalDate
+import java.util.Locale
 import java.util.regex.Pattern
 
 @Suppress("EXPERIMENTAL_API_USAGE")
@@ -63,42 +74,49 @@ object RawUpdater : GroupUpdater() {
         if (link.startsWith("content://", ignoreCase = true)) {
             val contentText = app.contentResolver.openInputStream(link.toUri())
                 ?.bufferedReader()
-                ?.readText()
+                ?.use { it.readText() }
             rawText = contentText
 
             proxies = contentText?.let { parseRaw(contentText) }
                 ?: error(app.getString(R.string.no_proxies_found_in_subscription))
         } else {
-            val response = Libexclavecore.newHttpClient().apply {
-                if (SagerNet.started && DataStore.startedProfile > 0) {
-                    useUDS(app.cacheDir.toString() + "/ipc.sock")
-                }
-            }.newRequest().apply {
-                setURL(subscription.link)
-                for ((name, value) in Hwid.headers(subscription.sendHwid)) {
-                    setHeader(name, value)
-                }
-                if (subscription.customUserAgent.isNotEmpty()) {
-                    setUserAgent(subscription.customUserAgent)
-                } else if (DataStore.spoofUserAgent.isNotEmpty()) {
-                    setUserAgent(DataStore.spoofUserAgent)
-                } else {
-                    setUserAgent(USER_AGENT)
-                }
-                if (subscription.httpHeaders.isNotEmpty()) {
-                    for (header in subscription.httpHeaders.replace("\r\n", "\n").split("\n")) {
-                        if (header.isEmpty()) continue
-                        if (!header.contains(":")) error("invalid http header")
-                        setHeader(header.substringBefore(":"), header.substringAfter(":").trimStart())
+            val userAgent = subscription.customUserAgent.ifEmpty { DataStore.spoofUserAgent.ifEmpty { USER_AGENT } }
+            val happResponse = if (HappSubscriptionRequest.isPreset(userAgent)) fetchHapp(subscription) else null
+            val subscriptionUserinfo: String
+            val body: String
+            if (happResponse != null) {
+                body = happResponse.body
+                subscriptionUserinfo = happResponse.userinfo
+            } else {
+                val response = Libexclavecore.newHttpClient().apply {
+                    if (SagerNet.started && DataStore.startedProfile > 0) {
+                        useUDS(SagerNet.deviceStorage.noBackupFilesDir.toString() + "/ipc.sock")
                     }
-                }
-            }.execute()
+                }.newRequest().apply {
+                    setURL(subscription.link)
+                    for ((name, value) in Hwid.headers(subscription.sendHwid)) {
+                        setHeader(name, value)
+                    }
+                    setUserAgent(userAgent)
+                    if (subscription.httpHeaders.isNotEmpty()) {
+                        for (header in subscription.httpHeaders.replace("\r\n", "\n").split("\n")) {
+                            if (header.isEmpty()) continue
+                            if (!header.contains(":")) error("invalid http header")
+                            setHeader(header.substringBefore(":"), header.substringAfter(":").trimStart())
+                        }
+                    }
+                }.execute()
+                body = response.contentString
+                subscriptionUserinfo = response.getHeader("Subscription-Userinfo")
+            }
+            rawText = body
+            proxies = parseRaw(body) ?: error(app.getString(R.string.no_proxies_found))
+            if (happResponse?.hwidNotSupported == true && proxies.singleOrNull().let {
+                    it is VLESSBean && it.serverAddress == "0.0.0.0" && it.serverPort == 1
+                }) {
+                error(app.getString(R.string.happ_subscription_hwid_not_supported))
+            }
 
-            rawText = response.contentString
-            proxies = parseRaw(response.contentString)
-                ?: error(app.getString(R.string.no_proxies_found))
-
-            val subscriptionUserinfo = response.getHeader("Subscription-Userinfo")
             if (subscriptionUserinfo.isNotEmpty()) {
                 fun get(regex: String): String? {
                     return regex.toRegex().findAll(subscriptionUserinfo).mapNotNull {
@@ -285,6 +303,39 @@ object RawUpdater : GroupUpdater() {
             }
         })
         return yaml.loadAs(text, Map::class.java) as? Map<String, Any?>
+    }
+
+    @SuppressLint("HardwareIds")
+    private fun fetchHapp(subscription: SubscriptionBean): HappSubscriptionRequest.Response {
+        val url = HappSubscriptionRequest.httpsUrl(subscription.link)
+        // the core HTTP binding follows redirects and cannot suppress them
+        val proxy = when {
+            !SagerNet.started || DataStore.startedProfile <= 0 -> Proxy.NO_PROXY
+            DataStore.requireSocks && DataStore.socksUsername.isEmpty() && DataStore.socksPassword.isEmpty() ->
+                Proxy(Proxy.Type.SOCKS, InetSocketAddress(LOCALHOST, DataStore.socksPort))
+            DataStore.requireHttp && DataStore.httpUsername.isEmpty() && DataStore.httpPassword.isEmpty() ->
+                Proxy(Proxy.Type.HTTP, InetSocketAddress(LOCALHOST, DataStore.httpPort))
+            else -> error(app.getString(R.string.happ_subscription_proxy_required))
+        }
+        val locale = AppCompatDelegate.getApplicationLocales()[0]
+            ?: ConfigurationCompat.getLocales(app.resources.configuration)[0]
+            ?: Locale.getDefault()
+        val device = if (DataStore.sendHwid || subscription.sendHwid) {
+            Settings.Secure.getString(app.contentResolver, Settings.Secure.ANDROID_ID)
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { id ->
+                    HappSubscriptionRequest.Device(
+                        id,
+                        DataStore.spoofDeviceOs,
+                        DataStore.spoofDeviceOsVersion.ifEmpty { Build.VERSION.RELEASE },
+                        DataStore.spoofDeviceModel.ifEmpty { Build.MODEL },
+                    )
+                }
+        } else null
+        val headers = HappSubscriptionRequest.headers(
+            LocalDate.now(), SagerNet.isTv, locale.language, device, subscription.httpHeaders,
+        )
+        return HappSubscriptionRequest.fetch(url, headers, proxy)
     }
 
     @Suppress("UNCHECKED_CAST")

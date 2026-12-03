@@ -413,7 +413,6 @@
     <string name="tuic_zero_rtt_handshake">0-RTT 握手</string>
     <string name="reality_public_key">REALITY 公钥</string>
     <string name="reality_short_id">REALITY Short ID</string>
-    <string name="reality_fingerprint">REALITY uTLS 指纹</string>
     <string name="wireguard_reserved">保留字段</string>
     <string name="bootstrap_dns">Bootstrap DNS</string>
     <string name="use_local_dns_as_bootstrap_dns">使用系统 DNS 作为 Bootstrap DNS</string>
@@ -592,4 +591,7 @@
     <string name="naiveproxy_tunnel_timeout">隧道超时（秒）</string>
     <string name="naiveproxy_idle_timeout">空闲超时（秒）</string>
     <string name="uri_template">URI 模板</string>
+    <string name="disable_toggle_shortcut">禁用切换快捷方式</string>
+    <string name="disable_tasker_integration">禁用 Tasker 集成</string>
+    <string name="kill_and_restart">强制停止并重启应用以生效</string>
 </resources>

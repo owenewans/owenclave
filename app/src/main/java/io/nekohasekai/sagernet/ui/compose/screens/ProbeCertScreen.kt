@@ -1,6 +1,5 @@
 package io.nekohasekai.sagernet.ui.compose.screens
 
-import io.nekohasekai.sagernet.ktx.app
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -145,7 +144,7 @@ fun ProbeCertScreen(
                                         val certProber = Libexclavecore.newCertProber()
                                         if (SagerNet.started && DataStore.startedProfile > 0) {
                                             certProber.useUDS(
-                                                app.cacheDir.toString() + "/ipc.sock"
+                                                SagerNet.deviceStorage.noBackupFilesDir.resolve("ipc.sock").path
                                             )
                                         }
                                         val result = if (protocol == 0) {

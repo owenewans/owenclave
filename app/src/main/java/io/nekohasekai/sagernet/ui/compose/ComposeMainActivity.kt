@@ -77,6 +77,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.nekohasekai.sagernet.QuickToggleShortcut
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.aidl.TrafficStats
@@ -128,6 +129,11 @@ class ComposeMainActivity : ComponentActivity(), SagerConnection.Callback {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        runOnDefaultDispatcher {
+            val disableToggle = DataStore.disableToggleShortcut
+            if (disableToggle) QuickToggleShortcut.enabled = false
+            SagerNet.setDynamicShortcuts(this@ComposeMainActivity, disableToggle)
+        }
         connection.connect(this, this)
 
         setContent {

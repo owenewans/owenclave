@@ -23,6 +23,7 @@ package io.nekohasekai.sagernet.group
 import com.github.shadowsocks.plugin.PluginOptions
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
+import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.fmt.AbstractBean
 import io.nekohasekai.sagernet.fmt.anytls.AnyTLSBean
 import io.nekohasekai.sagernet.fmt.http.HttpBean
@@ -340,7 +341,6 @@ fun parseClashProxy(proxy: Map<String, Any?>): List<AbstractBean> {
                 }
                 bean.packetEncoding = when {
                     isPacket -> "packet"
-                    @Suppress("KotlinConstantConditions")
                     isXUDP -> "xudp"
                     else -> "xudp"
                 }
@@ -818,26 +818,50 @@ fun parseClashProxy(proxy: Map<String, Any?>): List<AbstractBean> {
                 serverPort = proxy.getInt("port")?.takeIf { it > 0 } ?: return listOf()
                 psk = proxy.getString("psk")
                 version = proxy.getInt("version")
-                if (version != 4) return listOf()
-                proxy.getObject("obfs-opts")?.also { opts ->
-                     when (opts.getString("mode")) {
-                        "tls" -> {
-                            obfsMode = SnellBean.OBFS_TLS
-                            obfsHost = when (val host = opts.getString("host")) {
-                                // null -> "bing.com"
-                                else ->  host
+                when (version) {
+                    4, 5 -> {
+                        version = 4
+                        if (proxy.getString("mode")?.isNotEmpty() == true) return listOf()
+                        proxy.getObject("obfs-opts")?.also { opts ->
+                            when (opts.getString("mode")) {
+                                "tls" -> {
+                                    obfsMode = SnellBean.OBFS_TLS
+                                    obfsHost = when (val host = opts.getString("host")) {
+                                        // null -> "bing.com"
+                                        else ->  host
+                                    }
+                                }
+                                "http" -> {
+                                    obfsMode = SnellBean.OBFS_HTTP
+                                    obfsHost = when (val host = opts.getString("host")) {
+                                        null -> "bing.com" // https://github.com/MetaCubeX/mihomo/blob/75eeba429292d915691f61d89fc5e57a612c8844/adapter/outbound/snell.go#L158
+                                        else ->  host
+                                    }
+                                }
+                                null, "" -> SnellBean.OBFS_NONE
+                                else -> return listOf()
                             }
                         }
-                         "http" -> {
-                             obfsMode = SnellBean.OBFS_HTTP
-                             obfsHost = when (val host = opts.getString("host")) {
-                                 null -> "bing.com" // https://github.com/MetaCubeX/mihomo/blob/75eeba429292d915691f61d89fc5e57a612c8844/adapter/outbound/snell.go#L158
-                                 else ->  host
-                             }
-                         }
-                         null, "" -> SnellBean.OBFS_NONE
-                         else -> return listOf()
                     }
+                    6 -> {
+                        proxy.getObject("obfs-opts")?.also { opts ->
+                            when (opts.getString("mode")) {
+                                "tls", "http" -> return listOf()
+                            }
+                        }
+                        mode = when (proxy.getString("mode")) {
+                            null, "", "default" -> SnellBean.MODE_DEFAULT
+                            "unshaped" -> SnellBean.MODE_UNSHAPED
+                            "unsafe-raw" -> SnellBean.MODE_UNSAFE_RAW
+                            else -> return listOf()
+                        }
+                        if (DataStore.singSnellUserKey) {
+                            proxy.getString("userkey")?.also {
+                                userKey = it
+                            }
+                        }
+                    }
+                    else -> return listOf()
                 }
                 reuse = proxy.getBoolean("reuse") ?: false
                 name = proxy.getString("name")

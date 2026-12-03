@@ -58,11 +58,12 @@
               export GOPATH="''${XDG_CACHE_HOME:-$HOME/.cache}/go"
               export PATH="$GOPATH/bin:$PATH"
 
-              if ! command -v gomobile &>/dev/null; then
-                echo "Installing gomobile and gobind..."
-                go install golang.org/x/mobile/cmd/gomobile@latest 2>/dev/null
-                go install golang.org/x/mobile/cmd/gobind@latest 2>/dev/null
-              fi
+              mobileVersion=v0.0.0-20261117202452-47699113848a
+              for mobileTool in gomobile gobind; do
+                if ! go version -m "$GOPATH/bin/$mobileTool" 2>/dev/null | grep -Fq "$mobileVersion"; then
+                  GOBIN="$GOPATH/bin" go install "golang.org/x/mobile/cmd/$mobileTool@$mobileVersion"
+                fi
+              done
 
               echo ""
               echo "owenclave dev shell (FHS)"

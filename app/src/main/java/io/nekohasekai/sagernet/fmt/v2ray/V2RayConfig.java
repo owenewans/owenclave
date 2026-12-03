@@ -335,6 +335,8 @@ public class V2RayConfig {
         public String network;
         public Boolean followRedirect;
         public Integer userLevel;
+        // SagerNet private
+        public Boolean interruptConnections;
 
     }
 
@@ -738,8 +740,6 @@ public class V2RayConfig {
         public String domainStrategy;
         public String redirect;
         public Integer userLevel;
-        // SagerNet private
-        public Boolean interruptConnections;
 
     }
 
@@ -1371,6 +1371,7 @@ public class V2RayConfig {
         public String path;
         public Map<String, String> headers;
         public String mode;
+        public Boolean chromeParrot;
         public String scMaxConcurrentPosts;
         public String scMaxEachPostBytes;
         public String scMinPostsIntervalMs;

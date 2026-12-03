@@ -52,6 +52,7 @@ public abstract class StandardV2RayBean extends AbstractBean {
     public String meekUrl;
     public String splithttpMode;
     public String splithttpExtra;
+    public Boolean splithttpChromeParrot;
 
     public String certificates;
     public String pinnedPeerCertificateChainSha256;
@@ -73,7 +74,6 @@ public abstract class StandardV2RayBean extends AbstractBean {
     public String realityPublicKey;
     public String realityShortId;
     public String realityMldsa65Verify;
-    public String realityFingerprint;
     public Boolean realityDisableX25519Mlkem768;
 
     public Long hy2DownMbps;
@@ -124,6 +124,7 @@ public abstract class StandardV2RayBean extends AbstractBean {
         if (meekUrl == null) meekUrl = "";
         if (splithttpMode == null) splithttpMode = "auto";
         if (splithttpExtra == null) splithttpExtra = "";
+        if (splithttpChromeParrot == null) splithttpChromeParrot = false;
 
         if (security == null) security = "none";
         if (sni == null) sni = "";
@@ -153,7 +154,6 @@ public abstract class StandardV2RayBean extends AbstractBean {
         if (realityPublicKey == null) realityPublicKey = "";
         if (realityShortId == null) realityShortId = "";
         if (realityMldsa65Verify == null) realityMldsa65Verify = "";
-        if (realityFingerprint == null) realityFingerprint = "";
         if (realityDisableX25519Mlkem768 == null) realityDisableX25519Mlkem768 = false;
 
         if (hy2DownMbps == null) hy2DownMbps = 0L;
@@ -179,7 +179,7 @@ public abstract class StandardV2RayBean extends AbstractBean {
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(40);
+        output.writeInt(42);
         super.serialize(output);
 
         output.writeString(uuid);
@@ -277,7 +277,7 @@ public abstract class StandardV2RayBean extends AbstractBean {
                 output.writeString(sni);
                 output.writeString(realityPublicKey);
                 output.writeString(realityShortId);
-                output.writeString(realityFingerprint);
+                output.writeString(utlsFingerprint);
                 output.writeBoolean(realityDisableX25519Mlkem768);
                 break;
             }
@@ -317,6 +317,7 @@ public abstract class StandardV2RayBean extends AbstractBean {
         output.writeString(serverNameToVerify);
         output.writeBoolean(hy2ChromeParrot);
         output.writeString(echQueryName);
+        output.writeBoolean(splithttpChromeParrot);
     }
 
     @Override
@@ -467,7 +468,11 @@ public abstract class StandardV2RayBean extends AbstractBean {
                     allowInsecure = input.readBoolean();
                 }
                 if (version >= 9) {
-                    utlsFingerprint = input.readString();
+                    if (version <= 41) {
+                        utlsFingerprint = input.readString().replace("hello", "");
+                    } else {
+                        utlsFingerprint = input.readString();
+                    }
                 }
                 if (version >= 21) {
                     echConfigList = input.readString();
@@ -503,7 +508,21 @@ public abstract class StandardV2RayBean extends AbstractBean {
                     if (version <= 25) {
                         input.readString(); // realitySpiderX, removed
                     }
-                    realityFingerprint = input.readString();
+                    String fingerprint = input.readString();
+                    if (version <= 41) {
+                        utlsFingerprint = fingerprint.replace("hello", "");
+                        if (utlsFingerprint.equals("chrome") || utlsFingerprint.equals("firefox") ||
+                                utlsFingerprint.equals("safari") || utlsFingerprint.equals("ios") ||
+                                utlsFingerprint.equals("edge") || utlsFingerprint.equals("360") ||
+                                utlsFingerprint.equals("qq") || utlsFingerprint.equals("android")) {
+                            utlsFingerprint += "_auto";
+                        }
+                        if (utlsFingerprint.equals("random")) {
+                            utlsFingerprint = "";
+                        }
+                    } else {
+                        utlsFingerprint = fingerprint;
+                    }
                     if (version == 28 || version == 29) {
                         input.readString(); // echConfig, removed
                     }
@@ -583,6 +602,9 @@ public abstract class StandardV2RayBean extends AbstractBean {
         if (version >= 39) {
             echQueryName = input.readString();
         }
+        if (version >= 41) {
+            splithttpChromeParrot = input.readBoolean();
+        }
     }
 
     @Override
@@ -633,7 +655,6 @@ public abstract class StandardV2RayBean extends AbstractBean {
             bean.packetEncoding = packetEncoding;
         }
         bean.utlsFingerprint = utlsFingerprint;
-        bean.realityFingerprint = realityFingerprint;
         bean.realityDisableX25519Mlkem768 = realityDisableX25519Mlkem768;
         bean.hy2DownMbps = hy2DownMbps;
         bean.hy2UpMbps = hy2UpMbps;
@@ -648,6 +669,7 @@ public abstract class StandardV2RayBean extends AbstractBean {
         bean.singMuxMaxStreams = singMuxMaxStreams;
         bean.singMuxPadding = singMuxPadding;
         bean.hy2ChromeParrot = hy2ChromeParrot;
+        bean.splithttpChromeParrot = splithttpChromeParrot;
     }
 
     @Override

@@ -408,7 +408,6 @@
     <string name="route_need_background_location">Правило маршрутизации `%s` требует доступа к вашему **Wi-Fi SSID**, но для этого требуется **разрешение на фоновое определение местоположения**</string>
     <string name="route_need_coarse_location">Правило маршрутизации `%s` требует доступа к вашему **Wi-Fi SSID**, но для этого требуется **грубое разрешение на определение местоположения**</string>
     <string name="tuic_zero_rtt_handshake">0-RTT квитирование</string>
-    <string name="reality_fingerprint">REALITY uTLS fingerprint (отпечаток uTLS)</string>
     <string name="wireguard_reserved">Reserved (зарезервированное поле)</string>
     <string name="brook_udp_over_stream">UDP через поток</string>
     <string name="stun_legacy_test">Тест определения типа NAT</string>
@@ -598,4 +597,7 @@
     <string name="naiveproxy_tunnel_timeout">Тайм-аут туннеля (с)</string>
     <string name="naiveproxy_idle_timeout">Тайм-аут бездействия (с)</string>
     <string name="uri_template">Шаблон URI</string>
+    <string name="disable_toggle_shortcut">Отключить ярлык переключения</string>
+    <string name="disable_tasker_integration">Отключить интеграцию Tasker</string>
+    <string name="kill_and_restart">Принудительно закройте и перезапустите приложение, чтобы изменения вступили в силу</string>
 </resources>

@@ -54,7 +54,10 @@ import androidx.compose.ui.unit.dp
 import io.nekohasekai.sagernet.aidl.TrafficStats
 import io.nekohasekai.sagernet.GroupOrder
 import io.nekohasekai.sagernet.GroupType
+import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.SagerNet
+import io.nekohasekai.sagernet.TunImplementation
+import io.nekohasekai.sagernet.bg.test.V2RayTestInstance
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.GroupManager
 import io.nekohasekai.sagernet.database.ProfileManager
@@ -76,6 +79,15 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+
+private fun urlTestInstance(profile: ProxyEntity, link: String, timeout: Int): V2RayTestInstance {
+    val protectPath = if (DataStore.tunImplementation == TunImplementation.SYSTEM &&
+        DataStore.serviceMode == Key.MODE_VPN && SagerNet.started && DataStore.startedProfile > 0
+    ) {
+        SagerNet.deviceStorage.noBackupFilesDir.resolve("protect_path").path
+    } else ""
+    return V2RayTestInstance(profile, link, timeout, protectPath)
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -175,7 +187,7 @@ fun ConfigurationScreen(
                         semaphore.withPermit {
                             withContext(Dispatchers.Main) { pingingIds = pingingIds + entity.id }
                             try {
-                                val instance = io.nekohasekai.sagernet.bg.test.V2RayTestInstance(entity, link, timeout)
+                                val instance = urlTestInstance(entity, link, timeout)
                                 val result = withTimeout(30_000L) { instance.use { it.doTest() } }
                                 entity.ping = result
                                 entity.status = 1
@@ -425,9 +437,7 @@ fun ConfigurationScreen(
                                         try {
                                             val link = DataStore.connectionTestURL
                                             val timeout = DataStore.connectionTestTimeout
-                                            val instance = io.nekohasekai.sagernet.bg.test.V2RayTestInstance(
-                                                entity, link, timeout
-                                            )
+                                            val instance = urlTestInstance(entity, link, timeout)
                                             val result = instance.use { it.doTest() }
                                             entity.ping = result
                                             entity.status = 1

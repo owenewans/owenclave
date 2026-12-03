@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="happ_subscription_preset">Happ 4.13.0 (simulate subscription request)</string>
+    <string name="happ_subscription_hwid_notice">Uses Owenclave’s Android ID. Reset HWID won’t change it.</string>
+    <string name="happ_subscription_proxy_required">While connected, Happ subscription updates require a local SOCKS or HTTP proxy without authentication. No direct request was sent.</string>
+    <string name="happ_subscription_hwid_not_supported">The provider returned a placeholder instead of profiles and reported that HWID is unsupported. Check whether this subscription requires Send HWID.</string>
+</resources>

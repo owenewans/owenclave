@@ -6,7 +6,7 @@ import io.nekohasekai.sagernet.BuildConfig
 // Format examples confirmed from https://docs.rw and openlibrecommunity/panel's client list.
 val USER_AGENT_PRESETS = listOf(
     "Owenclave/${BuildConfig.VERSION_NAME}",
-    "Happ/3.13.0",
+    HappSubscriptionRequest.PRESET,
     "INCY/3.5.3/android",
     "INCY/3.5.3/ios",
     "Throne/2.16.0",

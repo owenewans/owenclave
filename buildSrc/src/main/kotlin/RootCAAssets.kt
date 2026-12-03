@@ -21,15 +21,21 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.gradle.api.Project
 import java.io.File
+import java.security.cert.CertificateFactory
 
 fun Project.downloadRootCAList() {
     val assets = File(projectDir, "src/main/assets")
     val pem = File(assets, "mozilla_included.pem")
     val downloader = OkHttpClient.Builder().followRedirects(true).followSslRedirects(true).build()
-    println("Downloading https://curl.se/ca/cacert.pem ...")
-    val body = downloader.newCall(
-        Request.Builder().url("https://curl.se/ca/cacert.pem").build()
-    ).execute().body
-    pem.writeText(body.string())
-    body.close()
+    println("Downloading IncludedRootsPEMTxt ...")
+    val bytes = downloader.newCall(
+        Request.Builder().url("https://ccadb.my.salesforce-sites.com/mozilla/IncludedRootsPEMTxt?TrustBitsInclude=Websites").build()
+    ).execute().use { response ->
+        check(response.isSuccessful) { "CCADB returned HTTP ${response.code}" }
+        response.body.bytes()
+    }
+    check(CertificateFactory.getInstance("X.509").generateCertificates(bytes.inputStream()).isNotEmpty()) {
+        "CCADB returned an empty CA bundle"
+    }
+    pem.writeBytes(bytes)
 }

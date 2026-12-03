@@ -45,10 +45,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.nekohasekai.sagernet.GroupOrder
 import io.nekohasekai.sagernet.GroupType
+import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.SagerDatabase
+import io.nekohasekai.sagernet.ktx.HappSubscriptionRequest
 import io.nekohasekai.sagernet.ui.compose.components.DividerItem
 import io.nekohasekai.sagernet.ui.compose.components.OwenclaveTopAppBar
 import io.nekohasekai.sagernet.ui.compose.components.PreferenceHeader
@@ -68,6 +71,7 @@ data class SubscriptionSettings(
     val autoUpdate: Boolean = false,
     val autoSwitchToNewest: Boolean = false,
     val customUserAgent: String = "",
+    val sendHwid: Boolean = false,
 )
 
 data class GroupSettingsData(
@@ -102,6 +106,7 @@ fun GroupSettingsScreen(
     var autoSwitchToNewest by remember { mutableStateOf(initialSubscription.autoSwitchToNewest) }
     var subscriptionLink by remember { mutableStateOf(initialSubscription.link) }
     var userAgent by remember { mutableStateOf(initialSubscription.customUserAgent) }
+    var sendHwid by remember { mutableStateOf(initialSubscription.sendHwid) }
     var showUserAgentPresets by remember { mutableStateOf(false) }
     val userAgentPresets = io.nekohasekai.sagernet.ktx.USER_AGENT_PRESETS
     var updateWhenConnectedOnly by remember { mutableStateOf(initialSubscription.updateWhenConnectedOnly) }
@@ -137,6 +142,7 @@ fun GroupSettingsScreen(
                                 autoUpdate = autoUpdate,
                                 autoSwitchToNewest = autoSwitchToNewest,
                                 customUserAgent = userAgent,
+                                sendHwid = sendHwid,
                             ),
                         ))
                     }) { Text("Save") }
@@ -240,12 +246,25 @@ fun GroupSettingsScreen(
                             ) {
                                 userAgentPresets.forEach { preset ->
                                     DropdownMenuItem(
-                                        text = { Text(preset) },
+                                        text = {
+                                            Text(if (preset == HappSubscriptionRequest.PRESET) {
+                                                stringResource(R.string.happ_subscription_preset)
+                                            } else preset)
+                                        },
                                         onClick = { userAgent = preset; showUserAgentPresets = false },
                                     )
                                 }
                             }
                         }
+                        DividerItem()
+                        SwitchPreferenceItem(
+                            title = stringResource(R.string.send_hwid),
+                            subtitle = stringResource(if (HappSubscriptionRequest.isPreset(userAgent)) {
+                                R.string.happ_subscription_hwid_notice
+                            } else R.string.send_hwid_summary),
+                            checked = sendHwid,
+                            onCheckedChange = { sendHwid = it },
+                        )
                     }
                 }
 

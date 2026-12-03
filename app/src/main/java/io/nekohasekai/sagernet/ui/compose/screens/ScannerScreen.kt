@@ -1,6 +1,7 @@
 package io.nekohasekai.sagernet.ui.compose.screens
 
 import android.view.ViewGroup
+import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +31,9 @@ import io.nekohasekai.sagernet.ui.compose.components.OwenclaveTopAppBar
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ScannerScreen(
+    controller: LifecycleCameraController?,
+    streaming: Boolean,
+    onPreviewCreated: (PreviewView) -> Unit,
     onBack: () -> Unit,
     onImportFile: () -> Unit,
     onToggleFlash: () -> Unit,
@@ -50,10 +54,10 @@ fun ScannerScreen(
                     IconButton(onClick = onImportFile) {
                         Icon(Icons.Filled.UploadFile, contentDescription = "Import file")
                     }
-                    IconButton(onClick = onToggleFlash) {
+                    IconButton(enabled = streaming, onClick = onToggleFlash) {
                         Icon(Icons.Filled.FlashOn, contentDescription = "Flash")
                     }
-                    IconButton(onClick = onSwitchCamera) {
+                    IconButton(enabled = streaming, onClick = onSwitchCamera) {
                         Icon(Icons.Filled.Cameraswitch, contentDescription = "Switch camera")
                     }
                 },
@@ -73,13 +77,15 @@ fun ScannerScreen(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT,
                         )
+                        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                         scaleType = PreviewView.ScaleType.FILL_CENTER
-                    }
+                    }.also(onPreviewCreated)
                 },
+                update = { it.controller = controller },
                 modifier = Modifier.fillMaxSize(),
             )
 
-            CircularWavyProgressIndicator(
+            if (controller != null && !streaming) CircularWavyProgressIndicator(
                 modifier = Modifier.padding(bottom = 48.dp),
                 color = MaterialTheme.colorScheme.primary,
             )

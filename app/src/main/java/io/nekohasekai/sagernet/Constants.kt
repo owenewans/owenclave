@@ -26,6 +26,8 @@ object Key {
     const val DB_PUBLIC = "configuration.db"
     const val DB_PROFILE = "sager_net.db"
 
+    const val APP_VERSION_CODE = "appVersionCode"
+
     const val PERSIST_ACROSS_REBOOT = "isAutoConnect"
     const val APP_THEME = "appTheme"
     const val APP_LOGO = "appLogo"
@@ -132,6 +134,8 @@ object Key {
     const val FAB_STYLE = "fabStyle"
     const val USE_IEC_UNIT = "useIECUnit"
     const val QUERY_ALL_PACKAGES_ALTERNATIVE_METHOD = "queryAllPackagesAlternativeMethod"
+    const val DISABLE_TOGGLE_SHORTCUT = "disableToggleShortcut"
+    const val DISABLE_TASKER_INTEGRATION = "disableTaskerIntegration"
 
     const val ENABLE_FRAGMENT = "enableFragment"
     const val ENABLE_FRAGMENT_FOR_DIRECT = "enableFragmentForDirect"
@@ -199,6 +203,7 @@ object Key {
     const val SERVER_WS_MAX_EARLY_DATA = "serverWsMaxEarlyData"
     const val SERVER_SPLITHTTP_MODE = "serverSplithttpMode"
     const val SERVER_SPLITHTTP_EXTRA = "serverSplithttpExtra"
+    const val SERVER_SPLITHTTP_CHROME_PARROT = "serverSplithttpChromeParrot"
     const val SERVER_WS_BROWSER_FORWARDING = "serverWsBrowserForwarding"
     const val SERVER_SH_BROWSER_FORWARDING = "serverShBrowserForwarding"
     const val SERVER_EARLY_DATA_HEADER_NAME = "serverEarlyDataHeaderName"
@@ -214,7 +219,6 @@ object Key {
     const val SERVER_REALITY_PUBLIC_KEY = "serverRealityPublicKey"
     const val SERVER_REALITY_SHORT_ID = "serverRealityShortId"
     const val SERVER_REALITY_MLDSA65_VERIFY = "serverRealityMldsa65Verify"
-    const val SERVER_REALITY_FINGERPRINT = "serverRealityFingerprint"
     const val SERVER_REALITY_DISABLE_X25519MLKEM768 = "serverRealityDisableX25519Mlkem768"
 
     const val SERVER_GRPC_CATAGORY = "serverGrpcCategory"
@@ -435,8 +439,6 @@ object Action {
     const val RELOAD = "io.nekohasekai.sagernet.RELOAD"
     const val ABORT = "io.nekohasekai.sagernet.ABORT"
     const val URL_TEST = "io.nekohasekai.sagernet.URL_TEST"
-
-    const val THEME_CHANGED = "io.nekohasekai.sagernet.THEME_CHANGED"
 
     const val EXTRA_PROFILE_ID = "io.nekohasekai.sagernet.EXTRA_PROFILE_ID"
 }

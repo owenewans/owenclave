@@ -1,6 +1,7 @@
 package io.nekohasekai.sagernet.ui.compose.screens
 
 import android.content.Intent
+import android.widget.Toast
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,13 +56,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.nekohasekai.sagernet.GroupOrder
 import io.nekohasekai.sagernet.LogLevel
+import io.nekohasekai.sagernet.QuickToggleShortcut
+import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.RouteMode
 import io.nekohasekai.sagernet.TunImplementation
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.group.AppUpdater
+import io.nekohasekai.sagernet.tasker.TaskerActivity
+import io.nekohasekai.sagernet.tasker.TaskerReceiver
 import io.nekohasekai.sagernet.ui.compose.ComposeAssetsActivity
 import io.nekohasekai.sagernet.ui.compose.ComposeStunActivity
 import io.nekohasekai.sagernet.ui.compose.components.DividerItem
@@ -72,6 +80,7 @@ import io.nekohasekai.sagernet.ui.compose.components.PreferenceItem
 import io.nekohasekai.sagernet.ui.compose.components.SectionCard
 import io.nekohasekai.sagernet.ui.compose.components.SwitchPreferenceItem
 import io.nekohasekai.sagernet.utils.Theme
+import java.util.Properties
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -163,6 +172,8 @@ fun SettingsScreen(
     var acquireWakeLock by remember { mutableStateOf(DataStore.acquireWakeLock) }
     var useIECUnit by remember { mutableStateOf(DataStore.useIECUnit) }
     var queryAllPackagesAlternativeMethod by remember { mutableStateOf(DataStore.queryAllPackagesAlternativeMethod) }
+    var disableToggleShortcut by remember { mutableStateOf(DataStore.disableToggleShortcut) }
+    var disableTaskerIntegration by remember { mutableStateOf(DataStore.disableTaskerIntegration) }
 
     // Reactive state for preference subtitles — DataStore reads are synchronous
     // but don't trigger recomposition, so we mirror values into State here.
@@ -180,6 +191,8 @@ fun SettingsScreen(
     var remoteDnsQueryStrategy by remember { mutableStateOf(DataStore.remoteDnsQueryStrategy) }
     var directDnsQueryStrategy by remember { mutableStateOf(DataStore.directDnsQueryStrategy) }
     var rulesProvider by remember { mutableStateOf(DataStore.rulesProvider) }
+    val rulesProviders = stringArrayResource(R.array.rules_dat_provider_entry)
+        .zip(stringArrayResource(R.array.rules_dat_provider_value).map(String::toInt))
     var fabStyle by remember { mutableStateOf(DataStore.fabStyle) }
     var fragmentMethod by remember { mutableStateOf(DataStore.fragmentMethod) }
     var connectionTestURL by remember { mutableStateOf(DataStore.connectionTestURL) }
@@ -202,7 +215,7 @@ fun SettingsScreen(
     var goDebug by remember { mutableStateOf(DataStore.goDebug) }
     var environmentVariables by remember { mutableStateOf(DataStore.environmentVariables) }
     var pprofServer by remember { mutableStateOf(DataStore.pprofServer ?: "") }
-    var experimentalFlags by remember { mutableStateOf(DataStore.experimentalFlags ?: "") }
+    var experimentalFlags by remember { mutableStateOf(DataStore.experimentalFlags) }
     var rulesGeositeUrl by remember { mutableStateOf(DataStore.rulesGeositeUrl) }
     var rulesGeoipUrl by remember { mutableStateOf(DataStore.rulesGeoipUrl) }
     var socksProxyChainHost by remember { mutableStateOf(DataStore.socksProxyChainHost ?: "") }
@@ -474,9 +487,9 @@ fun SettingsScreen(
 
     if (showRulesProviderPicker) {
         SingleChoiceDialog(
-            title = "Route Assets Provider",
-            items = listOf("v2fly" to 0, "Loyalsoldier/v2ray-rules-dat" to 1, "Chocolate4U/Iran-v2ray-rules" to 2, "Custom" to 3),
-            selected = DataStore.rulesProvider,
+            title = stringResource(R.string.route_rules_provider),
+            items = rulesProviders,
+            selected = rulesProvider,
             onSelect = { DataStore.rulesProvider = it; rulesProvider = it; showRulesProviderPicker = false },
             onDismiss = { showRulesProviderPicker = false },
         )
@@ -513,7 +526,7 @@ fun SettingsScreen(
             io.nekohasekai.sagernet.ui.compose.components.ExpressiveTextField(
                 value = editingTextValue,
                 onValueChange = { editingTextValue = it },
-                singleLine = editingTextKey !in listOf("hosts", "httpProxyException", "environmentVariables"),
+                singleLine = editingTextKey !in listOf("hosts", "httpProxyException", "environmentVariables", "experimentalFlags"),
             )
             Spacer(Modifier.height(16.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -544,7 +557,18 @@ fun SettingsScreen(
                         "goDebug" -> { DataStore.goDebug = editingTextValue; goDebug = editingTextValue }
                         "environmentVariables" -> { DataStore.environmentVariables = editingTextValue; environmentVariables = editingTextValue }
                         "pprofServer" -> { DataStore.pprofServer = editingTextValue; pprofServer = editingTextValue }
-                        "experimentalFlags" -> { DataStore.experimentalFlags = editingTextValue; experimentalFlags = editingTextValue }
+                        "experimentalFlags" -> {
+                            try {
+                                Properties().load(editingTextValue.reader())
+                            } catch (e: IllegalArgumentException) {
+                                Toast.makeText(context, e.message, Toast.LENGTH_LONG).show()
+                                return@TextButton
+                            }
+                            DataStore.configureExperimentalFlags(editingTextValue)
+                            DataStore.experimentalFlags = editingTextValue
+                            experimentalFlags = editingTextValue
+                            Toast.makeText(context, R.string.kill_and_restart, Toast.LENGTH_SHORT).show()
+                        }
                         "rulesGeositeUrl" -> { DataStore.rulesGeositeUrl = editingTextValue; rulesGeositeUrl = editingTextValue }
                         "rulesGeoipUrl" -> { DataStore.rulesGeoipUrl = editingTextValue; rulesGeoipUrl = editingTextValue }
                         "socksProxyChainHost" -> { DataStore.socksProxyChainHost = editingTextValue; socksProxyChainHost = editingTextValue }
@@ -951,9 +975,16 @@ fun SettingsScreen(
                     }
                     item { shape ->
                         PreferenceItem(
-                            title = "Route Assets Provider",
-                            subtitle = when (rulesProvider) { 0 -> "v2fly"; 1 -> "Loyalsoldier"; 2 -> "Iran-v2ray-rules"; 3 -> "Custom"; else -> "Unknown" },
+                            title = stringResource(R.string.route_rules_provider),
+                            subtitle = rulesProviders.firstOrNull { it.second == rulesProvider }?.first ?: "Unknown",
                             onClick = { showRulesProviderPicker = true },
+                            shape = shape,
+                        )
+                    }
+                    item { shape ->
+                        PreferenceItem(
+                            title = stringResource(R.string.route_manage_assets),
+                            onClick = { context.startActivity(Intent(context, ComposeAssetsActivity::class.java)) },
                             shape = shape,
                         )
                     }
@@ -1615,6 +1646,32 @@ fun SettingsScreen(
                         )
                     }
                     item { shape ->
+                        SwitchPreferenceItem(
+                            title = stringResource(R.string.disable_toggle_shortcut),
+                            checked = disableToggleShortcut,
+                            onCheckedChange = {
+                                DataStore.disableToggleShortcut = it
+                                disableToggleShortcut = it
+                                QuickToggleShortcut.enabled = !it
+                                SagerNet.setDynamicShortcuts(context, it)
+                            },
+                            shape = shape,
+                        )
+                    }
+                    item { shape ->
+                        SwitchPreferenceItem(
+                            title = stringResource(R.string.disable_tasker_integration),
+                            checked = disableTaskerIntegration,
+                            onCheckedChange = {
+                                DataStore.disableTaskerIntegration = it
+                                disableTaskerIntegration = it
+                                TaskerReceiver.enabled = !it
+                                TaskerActivity.enabled = !it
+                            },
+                            shape = shape,
+                        )
+                    }
+                    item { shape ->
                         PreferenceItem(
                             title = "STUN Servers",
                             subtitle = stunServers.ifEmpty { "None" },
@@ -1648,7 +1705,7 @@ fun SettingsScreen(
                             shape = shape,
                         )
                     }
-                    item { shape ->
+                    if (rulesProvider == 3) item { shape ->
                         PreferenceItem(
                             title = "geosite.dat URL",
                             subtitle = rulesGeositeUrl,
@@ -1661,7 +1718,7 @@ fun SettingsScreen(
                             shape = shape,
                         )
                     }
-                    item { shape ->
+                    if (rulesProvider == 3) item { shape ->
                         PreferenceItem(
                             title = "geoip.dat URL",
                             subtitle = rulesGeoipUrl,
@@ -1707,7 +1764,7 @@ fun SettingsScreen(
                             onClick = {
                                 editingTextKey = "experimentalFlags"
                                 editingTextValue = experimentalFlags
-                                editingText = Pair("Experimental Flags", editingTextValue)
+                                editingText = Pair("Experimental Flags (restart required)", editingTextValue)
                                 showTextEditDialog = true
                             },
                             shape = shape,

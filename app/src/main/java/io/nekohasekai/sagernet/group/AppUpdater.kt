@@ -75,7 +75,7 @@ object AppUpdater {
         val client = Libexclavecore.newHttpClient().apply {
             keepAlive()
             if (SagerNet.started && DataStore.startedProfile > 0) {
-                useUDS(app.cacheDir.toString() + "/ipc.sock")
+                useUDS(SagerNet.deviceStorage.noBackupFilesDir.toString() + "/ipc.sock")
             }
         }
 
@@ -126,7 +126,7 @@ object AppUpdater {
         val client = Libexclavecore.newHttpClient().apply {
             keepAlive()
             if (SagerNet.started && DataStore.startedProfile > 0) {
-                useUDS(app.cacheDir.toString() + "/ipc.sock")
+                useUDS(SagerNet.deviceStorage.noBackupFilesDir.toString() + "/ipc.sock")
             }
         }
 

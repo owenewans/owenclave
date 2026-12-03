@@ -1,6 +1,5 @@
 package io.nekohasekai.sagernet.ui.compose.screens
 
-import io.nekohasekai.sagernet.ktx.app
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -113,10 +112,10 @@ fun StunScreen(
                                         val stunClient = Libexclavecore.newStunClient()
                                         if (SagerNet.started && DataStore.startedProfile > 0) {
                                             stunClient.useUDS(
-                                                app.cacheDir.toString() + "/ipc.sock"
+                                                SagerNet.deviceStorage.noBackupFilesDir.resolve("ipc.sock").path
                                             )
                                             stunClient.useDNSUDS(
-                                                app.cacheDir.toString() + "/ipc_dns.sock"
+                                                SagerNet.deviceStorage.noBackupFilesDir.resolve("ipc_dns.sock").path
                                             )
                                         }
                                         if (testMode == 0) {

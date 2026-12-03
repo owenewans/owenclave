@@ -11,7 +11,7 @@ graphics-shapes = "1.0.1"
 junit = "4.13.2"
 
 [libraries]
-android-gradle-plugin = { module = "com.android.tools.build:gradle", version = "9.5.0" }
+android-gradle-plugin = { module = "com.android.tools.build:gradle", version = "9.5.3" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version = "2.4.21" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version = "5.5.1" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version = "1.11.0" }
@@ -22,11 +22,11 @@ activity-ktx = { module = "androidx.activity:activity-ktx", version = "1.13.0" }
 #noinspection SimilarGradleDependency
 fragment-ktx = { module = "androidx.fragment:fragment-ktx", version = "1.9.1" }
 #noinspection SimilarGradleDependency
-camera-view = { module = "androidx.camera:camera-view", version = "1.6.2" }
+camera-view = { module = "androidx.camera:camera-view", version = "1.7.0" }
 #noinspection SimilarGradleDependency
-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version = "1.6.2" }
+camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version = "1.7.0" }
 #noinspection SimilarGradleDependency
-camera-camera2 = { module = "androidx.camera:camera-camera2", version = "1.6.2" }
+camera-camera2 = { module = "androidx.camera:camera-camera2", version = "1.7.0" }
 swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version = "1.2.0" }
 #noinspection SimilarGradleDependency
 appcompat = { module = "androidx.appcompat:appcompat", version = "1.8.0" }
@@ -45,7 +45,7 @@ room-ktx = { module = "androidx.room:room-ktx", version = "2.8.5" }
 #noinspection SimilarGradleDependency
 material = { module = "com.google.android.material:material", version = "1.14.0" }
 gson = { module = "com.google.code.gson:gson", version = "2.15.0" }
-bouncycastle = { module = "org.bouncycastle:bcpkix-jdk18on", version = "1.86" }
+bouncycastle = { module = "org.bouncycastle:bcpkix-jdk18on", version = "1.87" }
 zxing-core = { module = "com.google.zxing:core", version = "3.5.4" }
 protobuf-java = { module = "com.google.protobuf:protobuf-java", version = "4.36.2" }
 snakeyaml = { module = "org.yaml:snakeyaml", version = "2.7" }
@@ -107,7 +107,7 @@ lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel
 navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation-compose" }
 
 [plugins]
-ksp = { id = "com.google.devtools.ksp", version = "2.3.13" }
+ksp = { id = "com.google.devtools.ksp", version = "2.3.14" }
 aboutlibraries = { id = "com.mikepenz.aboutlibraries.plugin", version = "15.3.0" }
-protobuf = { id = "com.google.protobuf", version = "0.10.0" }
+protobuf = { id = "com.google.protobuf", version = "0.10.1" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "compose-compiler" }

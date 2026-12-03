@@ -46,7 +46,6 @@ import io.nekohasekai.sagernet.fmt.tuic5.Tuic5Bean
 import io.nekohasekai.sagernet.fmt.v2ray.VLESSBean
 import io.nekohasekai.sagernet.fmt.v2ray.VMessBean
 import io.nekohasekai.sagernet.fmt.wireguard.WireGuardBean
-import io.nekohasekai.sagernet.ui.compose.screens.AssetsScreen
 import io.nekohasekai.sagernet.ui.compose.screens.AppItem
 import io.nekohasekai.sagernet.ui.compose.screens.AppListScreen
 import io.nekohasekai.sagernet.ui.compose.screens.ConfigEditScreen
@@ -58,7 +57,6 @@ import io.nekohasekai.sagernet.ui.compose.screens.ProfileFieldState
 import io.nekohasekai.sagernet.ui.compose.screens.ProfileSelectScreen
 import io.nekohasekai.sagernet.ui.compose.screens.QuickSwitchScreen
 import io.nekohasekai.sagernet.ui.compose.screens.RouteSettingsScreen
-import io.nekohasekai.sagernet.ui.compose.screens.ScannerScreen
 import io.nekohasekai.sagernet.ui.compose.screens.StunScreen
 import io.nekohasekai.sagernet.ui.compose.screens.UniversalProfileSettingsScreen
 import io.nekohasekai.sagernet.utils.PackageCache
@@ -66,24 +64,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-
-class ComposeAssetsActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent {
-            OwenclaveTheme {
-                AssetsScreen(
-                    assets = emptyList(),
-                    onBack = { finish() },
-                    onAdd = {},
-                    onEdit = {},
-                    onDelete = {},
-                )
-            }
-        }
-    }
-}
 
 class ComposeAppListActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -167,23 +147,6 @@ class ComposeAppListActivity : ComponentActivity() {
     }
 }
 
-class ComposeScannerActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent {
-            OwenclaveTheme {
-                ScannerScreen(
-                    onBack = { finish() },
-                    onImportFile = {},
-                    onToggleFlash = {},
-                    onSwitchCamera = {},
-                )
-            }
-        }
-    }
-}
-
 class ComposeGroupSettingsActivity : ComponentActivity() {
 
     private var editingGroupId: Long = 0L
@@ -220,6 +183,7 @@ class ComposeGroupSettingsActivity : ComponentActivity() {
                             autoUpdate = sub.autoUpdate ?: false,
                             autoSwitchToNewest = sub.autoSwitchToNewest ?: false,
                             customUserAgent = sub.customUserAgent ?: "",
+                            sendHwid = sub.sendHwid ?: false,
                         )
                     }
                 }
@@ -256,6 +220,7 @@ class ComposeGroupSettingsActivity : ComponentActivity() {
                                         sub.autoUpdate = data.subscription.autoUpdate
                                         sub.autoSwitchToNewest = data.subscription.autoSwitchToNewest
                                         sub.customUserAgent = data.subscription.customUserAgent
+                                        sub.sendHwid = data.subscription.sendHwid
                                         group.subscription = sub
                                     } else {
                                         group.subscription = null
@@ -279,6 +244,7 @@ class ComposeGroupSettingsActivity : ComponentActivity() {
                                         autoUpdate = data.subscription.autoUpdate
                                         autoSwitchToNewest = data.subscription.autoSwitchToNewest
                                         customUserAgent = data.subscription.customUserAgent
+                                        sendHwid = data.subscription.sendHwid
                                     }
                                 }
                                 GroupManager.createGroup(group)
@@ -531,6 +497,10 @@ class ComposeProfileSettingsActivity : ComponentActivity() {
      */
     private fun ProfileFieldState.withV2RayCommon(b: StandardV2RayBean) = copy(
         utlsFingerprint = b.utlsFingerprint ?: "",
+        splithttpChromeParrot = b.splithttpChromeParrot ?: false,
+        realityPublicKey = b.realityPublicKey ?: "",
+        realityShortId = b.realityShortId ?: "",
+        certificates = b.certificates ?: "",
         allowInsecure = b.allowInsecure ?: false,
         echEnabled = b.echEnabled ?: false,
         echConfig = b.echConfigList ?: "",
@@ -546,10 +516,14 @@ class ComposeProfileSettingsActivity : ComponentActivity() {
 
     private fun applyV2RayCommon(b: StandardV2RayBean, state: ProfileFieldState) {
         b.utlsFingerprint = state.utlsFingerprint
+        b.splithttpChromeParrot = state.splithttpChromeParrot
+        b.realityPublicKey = state.realityPublicKey
+        b.realityShortId = state.realityShortId
+        b.certificates = state.certificates
         b.allowInsecure = state.allowInsecure
         b.echEnabled = state.echEnabled
         b.echConfigList = state.echConfig
-        b.mux = state.mux
+        b.mux = state.mux && (b !is VLESSBean || b.flow.isNullOrEmpty())
         // Keep the bean's own default rather than writing 0, which would mean
         // "no concurrency" to the core.
         b.muxConcurrency = state.muxConcurrency.toIntOrNull()?.takeIf { it > 0 } ?: 8

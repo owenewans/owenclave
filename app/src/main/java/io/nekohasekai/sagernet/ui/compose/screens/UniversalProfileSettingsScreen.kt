@@ -49,10 +49,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
+import io.nekohasekai.sagernet.ktx.listByLineOrComma
 import io.nekohasekai.sagernet.ui.compose.components.DividerItem
 import io.nekohasekai.sagernet.ui.compose.components.ExpressiveTextField
 import io.nekohasekai.sagernet.ui.compose.components.OwenclaveTopAppBar
@@ -88,6 +90,7 @@ data class ProfileFieldState(
     val path: String = "",
     val allowInsecure: Boolean = false,
     val utlsFingerprint: String = "",
+    val splithttpChromeParrot: Boolean = false,
     val realityPublicKey: String = "",
     val realityShortId: String = "",
     val echEnabled: Boolean = false,
@@ -275,13 +278,14 @@ fun UniversalProfileSettingsScreen(
                 ) {
                     PreferenceHeader("Advanced")
                     SectionCard {
-                        ProfileSwitchItem(
+                        val muxAllowed = profileType != ProxyEntity.TYPE_VLESS || s.flow.isEmpty()
+                        if (muxAllowed) ProfileSwitchItem(
                             title = "Mux",
                             subtitle = "Multiplex connections",
                             checked = s.mux,
                             onCheckedChange = { s = s.copy(mux = it) },
                         )
-                        if (s.mux) {
+                        if (muxAllowed && s.mux) {
                             ProfileTextField(
                                 "Mux concurrency",
                                 s.muxConcurrency,
@@ -293,19 +297,23 @@ fun UniversalProfileSettingsScreen(
                                 options = stringArrayResource(R.array.packet_encoding_value).toList(),
                             ) { s = s.copy(muxPacketEncoding = it) }
                         }
-                        DividerItem()
-                        ProfileSwitchItem(
-                            title = "UDP over TCP",
-                            checked = s.singUot,
-                            onCheckedChange = { s = s.copy(singUot = it) },
-                        )
-                        DividerItem()
-                        ProfileSwitchItem(
-                            title = "Sing Mux",
-                            checked = s.singMux,
-                            onCheckedChange = { s = s.copy(singMux = it) },
-                        )
-                        if (s.singMux) {
+                        if (profileType == ProxyEntity.TYPE_SS && DataStore.singuot) {
+                            DividerItem()
+                            ProfileSwitchItem(
+                                title = "UDP over TCP",
+                                checked = s.singUot,
+                                onCheckedChange = { s = s.copy(singUot = it) },
+                            )
+                        }
+                        if (DataStore.singmux) {
+                            if (muxAllowed) DividerItem()
+                            ProfileSwitchItem(
+                                title = "Sing Mux",
+                                checked = s.singMux,
+                                onCheckedChange = { s = s.copy(singMux = it) },
+                            )
+                        }
+                        if (DataStore.singmux && s.singMux) {
                             ProfileDropdownField(
                                 label = "Sing mux protocol",
                                 value = s.singMuxProtocol,
@@ -437,7 +445,7 @@ private fun UtlsFingerprintField(value: String, onValueChange: (String) -> Unit)
     ProfileChoiceField(
         label = "uTLS Fingerprint",
         value = value,
-        optionsRes = R.array.reality_fingerprint_value,
+        optionsRes = R.array.utls_value,
         onValueChange = onValueChange,
     )
 }
@@ -541,7 +549,9 @@ private fun VlessFields(s: ProfileFieldState, update: (ProfileFieldState) -> Uni
     SectionCard {
         ProfileTextField("UUID", s.uuid, password = true) { update(s.copy(uuid = it)) }
         DividerItem()
-        ProfileChoiceField("Flow", s.flow, R.array.xtls_flow_value) { update(s.copy(flow = it)) }
+        ProfileChoiceField("Flow", s.flow, R.array.xtls_flow_value) {
+            update(s.copy(flow = it, mux = s.mux && it.isEmpty()))
+        }
         DividerItem()
         ProfileChoiceField("Encryption", s.encryption, R.array.vless_encryption_value) { update(s.copy(encryption = it)) }
     }
@@ -955,6 +965,8 @@ private fun ConfigFields(s: ProfileFieldState, update: (ProfileFieldState) -> Un
 
 @Composable
 private fun TlsTransportFields(s: ProfileFieldState, update: (ProfileFieldState) -> Unit) {
+    val splitHttp3 = s.network == "splithttp" && s.security == "tls" &&
+        s.alpn.listByLineOrComma().singleOrNull() == "h3"
     PreferenceHeader("Transport")
     SectionCard {
         ProfileChoiceField("Network", s.network, R.array.networks_value) { update(s.copy(network = it)) }
@@ -965,6 +977,14 @@ private fun TlsTransportFields(s: ProfileFieldState, update: (ProfileFieldState)
             ProfileTextField("Path", s.path) { update(s.copy(path = it)) }
             DividerItem()
             ProfileTextField("Host", s.host) { update(s.copy(host = it)) }
+        }
+        if (splitHttp3) {
+            DividerItem()
+            ProfileSwitchItem(
+                title = stringResource(R.string.chrome_parrot),
+                checked = s.splithttpChromeParrot,
+                subtitle = stringResource(R.string.chrome_parrot_summary),
+            ) { update(s.copy(splithttpChromeParrot = it)) }
         }
         if (s.network == "grpc") {
             DividerItem()
@@ -977,8 +997,10 @@ private fun TlsTransportFields(s: ProfileFieldState, update: (ProfileFieldState)
             ProfileTextField("SNI", s.sni) { update(s.copy(sni = it)) }
             DividerItem()
             ProfileTextField("ALPN", s.alpn) { update(s.copy(alpn = it)) }
-            DividerItem()
-            UtlsFingerprintField(s.utlsFingerprint) { update(s.copy(utlsFingerprint = it)) }
+            if (!splitHttp3) {
+                DividerItem()
+                UtlsFingerprintField(s.utlsFingerprint) { update(s.copy(utlsFingerprint = it)) }
+            }
             DividerItem()
             ProfileTextField("Certificates", s.certificates) { update(s.copy(certificates = it)) }
             DividerItem()
